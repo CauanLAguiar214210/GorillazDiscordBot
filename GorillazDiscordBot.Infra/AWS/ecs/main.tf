@@ -1,16 +1,4 @@
-variable "project"              { type = string }
-variable "vpc_id"               { type = string }
-variable "public_subnet_ids"    { type = list(string) }
-variable "security_group_id"    { type = string }
-variable "ecr_repository_url"   { type = string }
-variable "discord_token_arn"    { type = string }
-variable "owm_api_key_arn"      { type = string }
-variable "mongodb_conn_arn"     { type = string }
-variable "mongodb_database"     { type = string }
-variable "command_prefix"       { type = string }
-variable "task_cpu"             { type = number }
-variable "task_memory"          { type = number }
-
+data "aws_region" "current" {}
 
 resource "aws_ecs_cluster" "main" {
   name = var.project
@@ -21,6 +9,18 @@ resource "aws_cloudwatch_log_group" "main" {
   name              = "/ecs/${var.project}"
   retention_in_days = 30
   tags              = { Name = "${var.project}-logs" }
+}
+
+resource "aws_cloudwatch_log_group" "lavalink" {
+  name              = "/ecs/${var.project}/lavalink"
+  retention_in_days = 30
+  tags              = { Name = "${var.project}-lavalink-logs" }
+}
+
+resource "aws_cloudwatch_log_group" "luckymonkey" {
+  name              = "/ecs/${var.project}/luckymonkey"
+  retention_in_days = 30
+  tags              = { Name = "${var.project}-luckymonkey-logs" }
 }
 
 resource "aws_ecs_task_definition" "main" {
@@ -34,21 +34,30 @@ resource "aws_ecs_task_definition" "main" {
 
   container_definitions = jsonencode([
     {
-      name  = "bot"
-      image = "${var.ecr_repository_url}:latest"
+      name      = "bot"
+      image     = "${var.bot_repository_url}:latest"
       essential = true
 
       environment = [
+        { name = "DOTNET_ENVIRONMENT", value = "Production" },
         { name = "MONGODB_DATABASE_NAME", value = var.mongodb_database },
-        { name = "COMMAND_PREFIX",        value = var.command_prefix },
-        { name = "TZ",                    value = "America/Sao_Paulo" },
-        { name = "DOTNET_ENVIRONMENT",    value = "Production" }
+        { name = "COMMAND_PREFIX", value = var.command_prefix },
+        { name = "TZ", value = "America/Sao_Paulo" },
+        { name = "LUCKY_MONKEY_URL", value = "http://localhost:8080" },
+        { name = "LUCKY_MONKEY_JWT_ISSUER", value = "LuckyMonkey" },
+        { name = "LUCKY_MONKEY_JWT_AUDIENCE", value = "LuckyMonkey.Clients" },
+        { name = "LAVALINK_REST_URI", value = "http://localhost:2333" },
+        { name = "LAVALINK_WS_URI", value = "ws://localhost:2333/v4/websocket" },
+        { name = "LAVALINK_LOCAL_AUDIO_PATH", value = "sounds" }
       ]
 
       secrets = [
-        { name = "DISCORD_TOKEN",              valueFrom = var.discord_token_arn },
-        { name = "OWM_API_KEY",                valueFrom = var.owm_api_key_arn },
-        { name = "MONGODB_CONNECTION_STRING",  valueFrom = var.mongodb_conn_arn }
+        { name = "DISCORD_TOKEN", valueFrom = var.discord_token_arn },
+        { name = "OWM_API_KEY", valueFrom = var.owm_api_key_arn },
+        { name = "MONGODB_CONNECTION_STRING", valueFrom = var.mongodb_conn_arn },
+        { name = "LUCKY_MONKEY_API_KEY", valueFrom = var.luckymonkey_api_key_arn },
+        { name = "LUCKY_MONKEY_JWT_SIGNING_KEY", valueFrom = var.luckymonkey_jwt_signing_key_arn },
+        { name = "LAVALINK_PASSWORD", valueFrom = var.lavalink_password_arn }
       ]
 
       logConfiguration = {
@@ -59,32 +68,94 @@ resource "aws_ecs_task_definition" "main" {
           "awslogs-stream-prefix" = "ecs"
         }
       }
+    },
+    {
+      name      = "lavalink"
+      image     = "${var.lavalink_repository_url}:latest"
+      essential = true
+
+      environment = [
+        { name = "JAVA_OPTS", value = "-Xms128M -Xmx256M" }
+      ]
+
+      secrets = [
+        { name = "LAVALINK_SERVER_PASSWORD", valueFrom = var.lavalink_password_arn }
+      ]
+
+      portMappings = [
+        { containerPort = 2333, protocol = "tcp" }
+      ]
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.lavalink.name
+          "awslogs-region"        = data.aws_region.current.name
+          "awslogs-stream-prefix" = "ecs"
+        }
+      }
+    },
+    {
+      name      = "luckymonkey"
+      image     = "${var.luckymonkey_repository_url}:latest"
+      essential = true
+
+      environment = [
+        { name = "DOTNET_ENVIRONMENT", value = "Production" },
+        { name = "ASPNETCORE_URLS", value = "http://+:8080" },
+        { name = "LUCKY_MONKEY_JWT_ISSUER", value = "LuckyMonkey" },
+        { name = "LUCKY_MONKEY_JWT_AUDIENCE", value = "LuckyMonkey.Clients" },
+        { name = "TZ", value = "America/Sao_Paulo" }
+      ]
+
+      secrets = [
+        { name = "LUCKY_MONKEY_API_KEY", valueFrom = var.luckymonkey_api_key_arn },
+        { name = "LUCKY_MONKEY_JWT_SIGNING_KEY", valueFrom = var.luckymonkey_jwt_signing_key_arn }
+      ]
+
+      portMappings = [
+        { containerPort = 8080, protocol = "tcp" }
+      ]
+
+      healthCheck = {
+        command     = ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+        interval    = 30
+        timeout     = 5
+        retries     = 3
+        startPeriod = 15
+      }
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.luckymonkey.name
+          "awslogs-region"        = data.aws_region.current.name
+          "awslogs-stream-prefix" = "ecs"
+        }
+      }
     }
   ])
 
   tags = { Name = "${var.project}-task-def" }
 }
 
-data "aws_region" "current" {}
-
 resource "aws_ecs_service" "main" {
-  name                   = var.project
-  cluster                = aws_ecs_cluster.main.id
-  task_definition        = aws_ecs_task_definition.main.arn
-  desired_count          = 1
-  launch_type            = "FARGATE"
-  enable_execute_command = false
+  name            = var.project
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.main.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
 
   network_configuration {
-    subnets         = var.public_subnet_ids
-    security_groups = [var.security_group_id]
+    subnets          = var.public_subnet_ids
+    security_groups  = [var.security_group_id]
     assign_public_ip = true
   }
 
   tags = { Name = "${var.project}-service" }
 }
 
-output "cluster_name"       { value = aws_ecs_cluster.main.name }
-output "service_name"       { value = aws_ecs_service.main.name }
+output "cluster_name" { value = aws_ecs_cluster.main.name }
+output "service_name" { value = aws_ecs_service.main.name }
 output "task_definition_arn" { value = aws_ecs_task_definition.main.arn }
-output "log_group_name"     { value = aws_cloudwatch_log_group.main.name }
+output "log_group_name" { value = aws_cloudwatch_log_group.main.name }

@@ -1,7 +1,13 @@
 variable "aws_region" {
-  description = "Região AWS onde os recursos serão criados"
+  description = "Regiao AWS onde os recursos serao criados"
   type        = string
   default     = "us-east-1"
+}
+
+variable "aws_account_id" {
+  description = "ID da conta AWS (protege contra apply na conta errada)"
+  type        = string
+  default     = "047865912915"
 }
 
 variable "project_name" {
@@ -17,7 +23,7 @@ variable "vpc_cidr" {
 }
 
 variable "subnet_cidr" {
-  description = "CIDR block da subnet pública"
+  description = "CIDR block da subnet publica"
   type        = string
   default     = "10.0.1.0/24"
 }
@@ -37,24 +43,24 @@ variable "command_prefix" {
 variable "task_cpu" {
   description = "CPU da tarefa ECS (Fargate)"
   type        = number
-  default     = 256
+  default     = 1024
 }
 
 variable "task_memory" {
-  description = "Memória da tarefa ECS (Fargate)"
+  description = "Memoria da tarefa ECS (Fargate)"
   type        = number
-  default     = 512
+  default     = 2048
 }
 
 variable "discord_token" {
-  description = "Token do bot do Discord (placeholder, atualizar no Secrets Manager)"
+  description = "Token do bot do Discord (valor inicial do secret)"
   type        = string
   sensitive   = true
   default     = "troque-pelo-seu-token"
 }
 
 variable "owm_api_key" {
-  description = "Chave da API OpenWeatherMap (placeholder)"
+  description = "Chave da API OpenWeatherMap"
   type        = string
   sensitive   = true
   default     = ""
@@ -65,4 +71,11 @@ variable "mongodb_connection_string" {
   type        = string
   sensitive   = true
   default     = "troque-pela-sua-connection-string"
+}
+
+variable "lavalink_password" {
+  description = "Senha do servidor Lavalink"
+  type        = string
+  sensitive   = true
+  default     = "youshallnotpass"
 }
