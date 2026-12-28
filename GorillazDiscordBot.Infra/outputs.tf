@@ -1,6 +1,21 @@
+output "aws_account_id" {
+  description = "ID da conta AWS alvo"
+  value       = var.aws_account_id
+}
+
 output "ecr_repository_url" {
-  description = "URL do repositório ECR"
+  description = "URL do repositorio ECR do bot"
   value       = module.ecr.repository_url
+}
+
+output "lavalink_repository_url" {
+  description = "URL do repositorio ECR do Lavalink"
+  value       = module.ecr.lavalink_repository_url
+}
+
+output "luckymonkey_repository_url" {
+  description = "URL do repositorio ECR do LuckyMonkey"
+  value       = module.ecr.luckymonkey_repository_url
 }
 
 output "ecs_cluster_name" {
@@ -9,7 +24,7 @@ output "ecs_cluster_name" {
 }
 
 output "ecs_service_name" {
-  description = "Nome do serviço ECS"
+  description = "Nome do servico ECS"
   value       = module.ecs.service_name
 }
 
@@ -18,27 +33,32 @@ output "ecs_task_definition_arn" {
   value       = module.ecs.task_definition_arn
 }
 
-output "secrets_discord_token_arn" {
-  description = "ARN do secret do Discord Token (precisa atualizar o valor)"
+output "discord_token_arn" {
+  description = "ARN do secret do Discord Token"
   value       = module.secrets.discord_token_arn
 }
 
-output "secrets_mongodb_connection_arn" {
-  description = "ARN do secret do MongoDB (precisa atualizar o valor)"
-  value       = module.secrets.mongodb_connection_arn
-}
-
-output "secrets_owm_api_key_arn" {
-  description = "ARN do secret da OWM API Key (precisa atualizar o valor)"
+output "owm_api_key_arn" {
+  description = "ARN do secret da OWM API Key"
   value       = module.secrets.owm_api_key_arn
 }
 
-output "secrets_update_commands" {
-  description = "Comandos para atualizar os secrets no AWS CLI"
-  value = <<-EOT
-    Execute os comandos abaixo para definir os valores reais dos secrets:
-    aws secretsmanager put-secret-value --secret-id ${module.secrets.discord_token_arn} --secret-string "seu-token-aqui"
-    aws secretsmanager put-secret-value --secret-id ${module.secrets.owm_api_key_arn} --secret-string "sua-api-key-aqui"
-    aws secretsmanager put-secret-value --secret-id ${module.secrets.mongodb_connection_arn} --secret-string "mongodb+srv://..."
-  EOT
+output "mongodb_connection_arn" {
+  description = "ARN do secret da connection string MongoDB"
+  value       = module.secrets.mongodb_connection_arn
+}
+
+output "lavalink_password_arn" {
+  description = "ARN do secret da senha do Lavalink"
+  value       = module.secrets.lavalink_password_arn
+}
+
+output "luckymonkey_api_key_arn" {
+  description = "ARN do secret da API key do LuckyMonkey"
+  value       = module.secrets.luckymonkey_api_key_arn
+}
+
+output "luckymonkey_jwt_signing_key_arn" {
+  description = "ARN do secret da signing key JWT do LuckyMonkey"
+  value       = module.secrets.luckymonkey_jwt_signing_key_arn
 }
