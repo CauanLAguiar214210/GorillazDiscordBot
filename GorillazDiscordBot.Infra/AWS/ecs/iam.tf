@@ -52,11 +52,7 @@ resource "aws_iam_policy" "secrets_access" {
           "secretsmanager:GetSecretValue",
           "secretsmanager:DescribeSecret"
         ]
-        Resource = [
-          var.discord_token_arn,
-          var.owm_api_key_arn,
-          var.mongodb_conn_arn
-        ]
+        Resource = var.secret_arns
       }
     ]
   })
